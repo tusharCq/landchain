@@ -1,0 +1,1637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LandChain — Blockchain Land Registry</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.1/ethers.umd.min.js"></script>
+<style>
+/* ═══════════════════════════════════════════════════════════ TOKENS */
+:root {
+  --ink:      #0A0E17;
+  --ink-mid:  #111827;
+  --ink-soft: #1C2435;
+  --steel:    #2D3748;
+  --mist:     #4A5568;
+  --fog:      #718096;
+  --silver:   #A0AEC0;
+  --ghost:    #CBD5E0;
+  --snow:     #F7FAFC;
+  --white:    #FFFFFF;
+
+  --jade:     #00C896;
+  --jade-dim: #00A37A;
+  --amber:    #FFB800;
+  --ember:    #FF6B35;
+  --crimson:  #FF3B5C;
+  --sapphire: #3B82F6;
+
+  --r: 12px;
+  --r-sm: 8px;
+  --r-lg: 18px;
+
+  font-size: 15px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'Instrument Sans', sans-serif;
+  background: var(--ink);
+  color: var(--snow);
+  min-height: 100vh;
+  overflow-x: hidden;
+  line-height: 1.5;
+}
+
+/* Hex grid background */
+body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='104'%3E%3Cpath d='M30 2 L58 17 L58 47 L30 62 L2 47 L2 17Z' fill='none' stroke='%2300C896' stroke-opacity='0.03' stroke-width='1'/%3E%3Cpath d='M30 62 L58 77 L58 107 L30 122 L2 107 L2 77Z' fill='none' stroke='%2300C896' stroke-opacity='0.03' stroke-width='1'/%3E%3C/svg%3E");
+  pointer-events: none;
+}
+
+/* ═══════════════════════════════════════════════════════════ LAYOUT */
+.app { position: relative; z-index: 1; }
+
+/* ═══════════════════════════════════════════════════════════ NAV */
+nav {
+  position: sticky; top: 0; z-index: 100;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 32px;
+  background: rgba(10,14,23,0.88);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid rgba(0,200,150,0.1);
+}
+
+.logo {
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  font-size: 22px;
+  letter-spacing: -0.5px;
+  color: var(--white);
+}
+.logo em { color: var(--jade); font-style: normal; }
+
+.nav-center { display: flex; gap: 2px; }
+
+.nav-link {
+  padding: 7px 14px;
+  border-radius: var(--r-sm);
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--fog);
+  cursor: pointer;
+  background: none; border: none;
+  font-family: 'Instrument Sans', sans-serif;
+  transition: color .15s, background .15s;
+}
+.nav-link:hover { color: var(--snow); background: rgba(255,255,255,.04); }
+.nav-link.active { color: var(--jade); background: rgba(0,200,150,.08); }
+
+.wallet-pill {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 16px;
+  border-radius: 100px;
+  border: 1px solid rgba(0,200,150,.25);
+  background: rgba(0,200,150,.06);
+  cursor: pointer;
+  transition: all .2s;
+  font-size: 13px;
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--jade);
+}
+.wallet-pill:hover { border-color: var(--jade); background: rgba(0,200,150,.12); }
+.wallet-pill.connected { color: var(--jade); }
+.wallet-pill.disconnected { color: var(--fog); border-color: rgba(255,255,255,.12); background: rgba(255,255,255,.03); }
+
+.pulse {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--jade);
+  animation: blink 2s ease-in-out infinite;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+/* ═══════════════════════════════════════════════════════════ HERO */
+.hero {
+  padding: 72px 32px 56px;
+  max-width: 960px; margin: 0 auto;
+  text-align: center;
+}
+
+.hero-chip {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 5px 14px 5px 10px;
+  background: rgba(0,200,150,.07);
+  border: 1px solid rgba(0,200,150,.2);
+  border-radius: 100px;
+  font-size: 12px;
+  color: var(--jade);
+  font-family: 'JetBrains Mono', monospace;
+  margin-bottom: 28px;
+  letter-spacing: .02em;
+}
+.hero-chip-dot { width:6px;height:6px;border-radius:50%;background:var(--jade); }
+
+.hero h1 {
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  font-size: clamp(36px, 6vw, 62px);
+  line-height: 1.07;
+  letter-spacing: -1.5px;
+  margin-bottom: 20px;
+  color: var(--white);
+}
+.hero h1 .hl { color: var(--jade); }
+.hero h1 .hl2 { color: var(--amber); }
+
+.hero-sub {
+  font-size: 17px;
+  color: var(--fog);
+  max-width: 580px; margin: 0 auto 36px;
+  line-height: 1.7;
+}
+
+.hero-cta { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+/* ═══════════════════════════════════════════════════════════ BUTTONS */
+.btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 11px 22px;
+  border-radius: var(--r);
+  font-size: 14px; font-weight: 600;
+  cursor: pointer; border: none;
+  font-family: 'Instrument Sans', sans-serif;
+  transition: all .18s;
+  white-space: nowrap;
+}
+.btn-jade { background: var(--jade); color: var(--ink); }
+.btn-jade:hover { background: #00E5AC; transform: translateY(-1px); box-shadow: 0 6px 20px rgba(0,200,150,.35); }
+.btn-ghost { background: rgba(255,255,255,.05); color: var(--snow); border: 1px solid rgba(255,255,255,.1); }
+.btn-ghost:hover { background: rgba(255,255,255,.09); border-color: rgba(255,255,255,.2); }
+.btn-amber { background: var(--amber); color: var(--ink); }
+.btn-amber:hover { background: #FFCA2E; }
+.btn-danger { background: rgba(255,59,92,.12); color: var(--crimson); border: 1px solid rgba(255,59,92,.3); }
+.btn-danger:hover { background: rgba(255,59,92,.2); }
+.btn-sm { padding: 7px 14px; font-size: 13px; border-radius: var(--r-sm); }
+.btn:disabled { opacity: .4; cursor: not-allowed; transform: none !important; }
+
+/* ═══════════════════════════════════════════════════════════ STATS */
+.stats-row {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  padding: 0 32px 40px;
+  max-width: 960px; margin: 0 auto;
+}
+
+.stat-card {
+  background: var(--ink-mid);
+  border: 1px solid rgba(255,255,255,.06);
+  border-radius: var(--r);
+  padding: 18px 20px;
+  text-align: center;
+  transition: border-color .2s;
+}
+.stat-card:hover { border-color: rgba(0,200,150,.2); }
+
+.stat-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 26px; font-weight: 500;
+  color: var(--jade);
+  margin-bottom: 4px;
+}
+.stat-lbl { font-size: 12px; color: var(--fog); text-transform: uppercase; letter-spacing: .06em; }
+
+/* ═══════════════════════════════════════════════════════════ MAIN */
+.main-wrap {
+  max-width: 1100px; margin: 0 auto;
+  padding: 0 32px 80px;
+}
+
+/* ═══════════════════════════════════════════════════════════ TABS */
+.tabs-bar {
+  display: flex; gap: 4px;
+  background: rgba(255,255,255,.03);
+  border: 1px solid rgba(255,255,255,.07);
+  border-radius: var(--r);
+  padding: 4px;
+  margin-bottom: 28px;
+}
+.tab-btn {
+  flex: 1; padding: 9px 10px;
+  border-radius: var(--r-sm);
+  font-size: 13.5px; font-weight: 500;
+  cursor: pointer; border: none;
+  background: transparent; color: var(--fog);
+  font-family: 'Instrument Sans', sans-serif;
+  transition: all .15s;
+  white-space: nowrap;
+}
+.tab-btn:hover:not(.active) { color: var(--snow); }
+.tab-btn.active { background: var(--ink-mid); color: var(--white); box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+
+.panel { display: none; }
+.panel.active { display: block; }
+
+/* ═══════════════════════════════════════════════════════════ CARDS */
+.card {
+  background: var(--ink-mid);
+  border: 1px solid rgba(255,255,255,.07);
+  border-radius: var(--r-lg);
+  padding: 24px;
+  margin-bottom: 16px;
+  transition: border-color .2s;
+}
+.card:hover { border-color: rgba(255,255,255,.12); }
+.card-accent { border-color: rgba(0,200,150,.2); }
+
+.card-h { font-family: 'Syne', sans-serif; font-size: 17px; font-weight: 700; margin-bottom: 4px; }
+.card-sub { font-size: 13px; color: var(--fog); margin-bottom: 20px; }
+
+/* ═══════════════════════════════════════════════════════════ FORM */
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.col2 { grid-column: 1 / -1; }
+
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-size: 12px; color: var(--silver); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+
+.field input, .field select, .field textarea {
+  background: rgba(255,255,255,.04);
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: var(--r-sm);
+  padding: 10px 13px;
+  color: var(--white);
+  font-size: 14px;
+  font-family: 'Instrument Sans', sans-serif;
+  outline: none;
+  transition: border-color .15s, background .15s;
+}
+.field input:focus, .field select:focus, .field textarea:focus {
+  border-color: var(--jade);
+  background: rgba(0,200,150,.04);
+}
+.field input::placeholder { color: var(--steel); }
+.field select option { background: #1C2435; }
+.field textarea { resize: vertical; min-height: 70px; }
+
+/* File input */
+.file-drop {
+  border: 2px dashed rgba(255,255,255,.1);
+  border-radius: var(--r-sm);
+  padding: 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color .2s, background .2s;
+  position: relative;
+}
+.file-drop:hover, .file-drop.dragover {
+  border-color: var(--jade);
+  background: rgba(0,200,150,.04);
+}
+.file-drop input[type=file] {
+  position: absolute; inset: 0;
+  opacity: 0; cursor: pointer;
+  width: 100%; height: 100%;
+}
+.file-drop-icon { font-size: 24px; margin-bottom: 6px; }
+.file-drop-text { font-size: 13px; color: var(--fog); }
+.file-drop-text b { color: var(--jade); }
+
+/* ═══════════════════════════════════════════════════════════ STEPPER */
+.stepper {
+  display: flex; align-items: center;
+  gap: 0; margin-bottom: 28px;
+}
+.step-node {
+  display: flex; flex-direction: column; align-items: center;
+  flex: 1; position: relative;
+}
+.step-circle {
+  width: 34px; height: 34px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700;
+  font-family: 'JetBrains Mono', monospace;
+  transition: all .3s;
+}
+.step-circle.waiting {
+  background: var(--ink-soft);
+  border: 2px solid var(--steel);
+  color: var(--fog);
+}
+.step-circle.active {
+  background: var(--amber);
+  color: var(--ink);
+  box-shadow: 0 0 16px rgba(255,184,0,.4);
+}
+.step-circle.done {
+  background: var(--jade);
+  color: var(--ink);
+}
+.step-lbl { font-size: 11px; color: var(--fog); margin-top: 6px; text-align: center; }
+.step-line { flex: 1; height: 2px; background: var(--steel); transition: background .3s; }
+.step-line.done { background: var(--jade); }
+
+/* ═══════════════════════════════════════════════════════════ PARCEL ROW */
+.parcel-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center; gap: 14px;
+  padding: 14px 16px;
+  background: rgba(255,255,255,.03);
+  border: 1px solid rgba(255,255,255,.06);
+  border-radius: var(--r);
+  cursor: pointer;
+  transition: all .15s;
+  margin-bottom: 8px;
+}
+.parcel-row:hover { border-color: rgba(0,200,150,.25); background: rgba(0,200,150,.04); }
+
+.parcel-badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; font-weight: 500;
+  color: var(--jade);
+  background: rgba(0,200,150,.1);
+  padding: 4px 9px; border-radius: 6px;
+  white-space: nowrap;
+}
+
+/* ═══════════════════════════════════════════════════════════ BADGES */
+.badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 9px; border-radius: 100px;
+  font-size: 11px; font-weight: 700;
+  font-family: 'JetBrains Mono', monospace;
+  white-space: nowrap;
+  letter-spacing: .02em;
+}
+.badge-jade  { background: rgba(0,200,150,.12);  color: var(--jade);    border: 1px solid rgba(0,200,150,.25); }
+.badge-amber { background: rgba(255,184,0,.12);  color: var(--amber);   border: 1px solid rgba(255,184,0,.25); }
+.badge-ember { background: rgba(255,107,53,.12); color: var(--ember);   border: 1px solid rgba(255,107,53,.25); }
+.badge-red   { background: rgba(255,59,92,.12);  color: var(--crimson); border: 1px solid rgba(255,59,92,.25); }
+.badge-blue  { background: rgba(59,130,246,.12); color: var(--sapphire);border: 1px solid rgba(59,130,246,.25);}
+
+/* ═══════════════════════════════════════════════════════════ HASH */
+.hash-box {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--jade);
+  background: rgba(0,200,150,.07);
+  padding: 8px 12px;
+  border-radius: var(--r-sm);
+  border: 1px solid rgba(0,200,150,.15);
+  word-break: break-all;
+  cursor: pointer;
+  transition: background .15s;
+}
+.hash-box:hover { background: rgba(0,200,150,.12); }
+
+/* ═══════════════════════════════════════════════════════════ TIMELINE */
+.tl { padding-left: 16px; }
+.tl-item {
+  position: relative;
+  padding: 0 0 18px 22px;
+  border-left: 2px solid var(--steel);
+}
+.tl-item:last-child { border-left-color: transparent; padding-bottom: 0; }
+.tl-item::before {
+  content: '';
+  position: absolute; left: -6px; top: 5px;
+  width: 10px; height: 10px; border-radius: 50%;
+  background: var(--jade);
+  border: 2px solid var(--ink-mid);
+}
+.tl-item.amber::before { background: var(--amber); }
+.tl-date { font-size: 11px; color: var(--fog); font-family: 'JetBrains Mono', monospace; }
+.tl-title { font-size: 14px; font-weight: 600; }
+.tl-desc { font-size: 12px; color: var(--fog); margin-top: 1px; }
+
+/* ═══════════════════════════════════════════════════════════ TABLE */
+.tbl-wrap { overflow-x: auto; border-radius: var(--r); border: 1px solid rgba(255,255,255,.07); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+thead { background: rgba(255,255,255,.04); }
+th { padding: 11px 14px; text-align: left; color: var(--fog); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+td { padding: 13px 14px; border-top: 1px solid rgba(255,255,255,.04); }
+tr:hover td { background: rgba(255,255,255,.02); }
+
+/* ═══════════════════════════════════════════════════════════ MODAL */
+.modal-bg {
+  position: fixed; inset: 0; z-index: 200;
+  background: rgba(0,0,0,.75);
+  backdrop-filter: blur(6px);
+  display: none; align-items: center; justify-content: center;
+  padding: 20px;
+}
+.modal-bg.open { display: flex; }
+.modal {
+  background: var(--ink-mid);
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: var(--r-lg);
+  padding: 28px;
+  width: 100%; max-width: 520px;
+  max-height: 90vh; overflow-y: auto;
+  animation: pop .2s ease;
+}
+@keyframes pop { from { transform: scale(.96); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+.modal-title { font-family: 'Syne', sans-serif; font-size: 19px; font-weight: 700; margin-bottom: 6px; }
+.modal-sub { font-size: 13px; color: var(--fog); margin-bottom: 20px; }
+.modal-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.05); }
+.modal-row:last-of-type { border-bottom: none; }
+.modal-key { font-size: 12px; color: var(--fog); }
+.modal-val { font-size: 13px; font-weight: 500; }
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+
+/* ═══════════════════════════════════════════════════════════ TOAST */
+.toast {
+  position: fixed; bottom: 28px; right: 28px; z-index: 300;
+  padding: 14px 20px;
+  border-radius: var(--r);
+  font-size: 14px; font-weight: 500;
+  box-shadow: 0 8px 28px rgba(0,0,0,.5);
+  display: none;
+  max-width: 360px;
+  animation: slide-up .25s ease;
+}
+@keyframes slide-up { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.toast.success { background: rgba(0,200,150,.15); border: 1px solid var(--jade); color: var(--jade); }
+.toast.error   { background: rgba(255,59,92,.15);  border: 1px solid var(--crimson); color: var(--crimson); }
+.toast.info    { background: rgba(59,130,246,.15); border: 1px solid var(--sapphire); color: var(--sapphire); }
+.toast.warn    { background: rgba(255,184,0,.12);  border: 1px solid var(--amber); color: var(--amber); }
+
+/* ═══════════════════════════════════════════════════════════ SPINNER */
+.spin {
+  display: inline-block; width: 18px; height: 18px;
+  border: 2px solid rgba(255,255,255,.2);
+  border-top-color: var(--jade);
+  border-radius: 50%;
+  animation: rotate .6s linear infinite;
+}
+@keyframes rotate { to { transform: rotate(360deg); } }
+
+/* ═══════════════════════════════════════════════════════════ MISC */
+.divider { height: 1px; background: rgba(255,255,255,.06); margin: 20px 0; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.col { display: flex; flex-direction: column; gap: 4px; }
+.lbl { font-size: 11px; color: var(--fog); text-transform: uppercase; letter-spacing: .06em; }
+.val { font-size: 14px; font-weight: 500; }
+.mono { font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+.muted { color: var(--fog); }
+.jade { color: var(--jade); }
+.amber { color: var(--amber); }
+.crimson { color: var(--crimson); }
+.mt { margin-top: 20px; }
+.gap { display: flex; flex-direction: column; gap: 10px; }
+.flex-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+.no-wallet-banner {
+  background: rgba(255,184,0,.07);
+  border: 1px solid rgba(255,184,0,.2);
+  border-radius: var(--r);
+  padding: 14px 18px;
+  font-size: 14px;
+  color: var(--amber);
+  margin-bottom: 20px;
+  display: none;
+}
+
+.empty-state {
+  text-align: center; padding: 40px 20px;
+  color: var(--mist);
+}
+.empty-state .icon { font-size: 36px; margin-bottom: 10px; }
+.empty-state p { font-size: 14px; }
+
+@media (max-width: 640px) {
+  nav { padding: 12px 16px; }
+  .nav-center { display: none; }
+  .main-wrap { padding: 0 16px 60px; }
+  .hero { padding: 48px 16px 36px; }
+  .stats-row { padding: 0 16px 28px; grid-template-columns: repeat(2, 1fr); }
+  .grid2 { grid-template-columns: 1fr; }
+  .tabs-bar { overflow-x: auto; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- ═══ NAV ═══ -->
+<nav>
+  <div class="logo">Land<em>Chain</em></div>
+  <div class="nav-center">
+    <button class="nav-link active" onclick="showTab('dashboard')">Dashboard</button>
+    <button class="nav-link" onclick="showTab('register')">Register</button>
+    <button class="nav-link" onclick="showTab('transfer')">Transfer</button>
+    <button class="nav-link" onclick="showTab('registrar')">Registrar</button>
+    <button class="nav-link" onclick="showTab('explorer')">Explorer</button>
+  </div>
+  <button class="wallet-pill disconnected" id="walletBtn" onclick="connectWallet()">
+    <div class="pulse" id="wDot" style="background:var(--fog)"></div>
+    <span id="walletLabel">Connect Wallet</span>
+  </button>
+</nav>
+
+<!-- ═══ HERO ═══ -->
+<div class="hero">
+  <div class="hero-chip">
+    <div class="hero-chip-dot"></div>
+    Live on Polygon Amoy Testnet
+  </div>
+  <h1>The <span class="hl">Tamper-Proof</span><br>Land <span class="hl2">Registry</span></h1>
+  <p class="hero-sub">Real smart contracts. Real IPFS storage. Real MetaMask wallet. No intermediaries, no fraud, no central failure point.</p>
+  <div class="hero-cta">
+    <button class="btn btn-jade" onclick="connectWallet()">🦊 Connect MetaMask</button>
+    <button class="btn btn-ghost" onclick="showTab('register')">📋 Register Land</button>
+    <button class="btn btn-ghost" onclick="showTab('explorer')">🔍 Browse Records</button>
+  </div>
+</div>
+
+<!-- ═══ STATS ═══ -->
+<div class="stats-row">
+  <div class="stat-card">
+    <div class="stat-num" id="sTotalParcels">—</div>
+    <div class="stat-lbl">Registered Parcels</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-num" id="sTotalTransfers">—</div>
+    <div class="stat-lbl">Transfers Done</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-num" id="sNetwork">Amoy</div>
+    <div class="stat-lbl">Network</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-num" id="sBlock">—</div>
+    <div class="stat-lbl">Block Number</div>
+  </div>
+</div>
+
+<!-- ═══ MAIN ═══ -->
+<div class="main-wrap">
+
+  <!-- NO WALLET BANNER -->
+  <div class="no-wallet-banner" id="noWalletBanner">
+    ⚠ Connect your MetaMask wallet to interact with the blockchain. <a href="#" onclick="connectWallet()" style="color:var(--amber);text-decoration:underline">Connect now →</a>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs-bar">
+    <button class="tab-btn active" id="tb-dashboard" onclick="showTab('dashboard')">📊 Dashboard</button>
+    <button class="tab-btn" id="tb-register" onclick="showTab('register')">📋 Register</button>
+    <button class="tab-btn" id="tb-transfer" onclick="showTab('transfer')">🔄 Transfer</button>
+    <button class="tab-btn" id="tb-registrar" onclick="showTab('registrar')">🏛 Registrar</button>
+    <button class="tab-btn" id="tb-explorer" onclick="showTab('explorer')">🔍 Explorer</button>
+  </div>
+
+  <!-- ═══════════════════════ DASHBOARD ═══════════════════════ -->
+  <div class="panel active" id="panel-dashboard">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+
+      <div class="card" style="grid-column:1/-1">
+        <div class="row">
+          <div>
+            <div class="card-h">My Land Parcels</div>
+            <div class="card-sub" id="dashSubtitle">Connect wallet to view your parcels</div>
+          </div>
+          <button class="btn btn-jade btn-sm" onclick="showTab('register')">+ Register New</button>
+        </div>
+        <div id="myParcelsContainer">
+          <div class="empty-state">
+            <div class="icon">🗺️</div>
+            <p>Connect your wallet to see your registered parcels</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h">Pending Transfers</div>
+        <div id="pendingTxContainer">
+          <div class="empty-state"><div class="icon">⏳</div><p>No pending transfers</p></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h">Contract Info</div>
+        <div class="gap mt">
+          <div class="row">
+            <span class="lbl">Contract Address</span>
+            <span class="badge badge-jade" onclick="copyText(CONTRACT_ADDRESS)" title="Click to copy" style="cursor:pointer">copy</span>
+          </div>
+          <div class="hash-box" id="dashContractAddr" onclick="copyText(CONTRACT_ADDRESS)">Not configured</div>
+          <div class="row" style="margin-top:8px">
+            <span class="lbl">Your Address</span>
+          </div>
+          <div class="hash-box" id="dashMyAddr" onclick="copyText(userAddress)">Not connected</div>
+          <div class="row" style="margin-top:8px">
+            <span class="lbl">Network</span>
+            <span id="dashNetwork" class="badge badge-jade">—</span>
+          </div>
+          <div class="row">
+            <span class="lbl">Balance</span>
+            <span id="dashBalance" class="mono jade">—</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════ REGISTER ═══════════════════════ -->
+  <div class="panel" id="panel-register">
+    <div class="card card-accent">
+      <div class="card-h">Register Land Parcel on Blockchain</div>
+      <div class="card-sub">Documents are uploaded to IPFS via Pinata. Only the CID hash is stored on-chain — no large data on the blockchain.</div>
+
+      <!-- Stepper -->
+      <div class="stepper" id="regStepper">
+        <div class="step-node">
+          <div class="step-circle active" id="sc1">1</div>
+          <div class="step-lbl">Details</div>
+        </div>
+        <div class="step-line" id="sl1"></div>
+        <div class="step-node">
+          <div class="step-circle waiting" id="sc2">2</div>
+          <div class="step-lbl">Documents</div>
+        </div>
+        <div class="step-line" id="sl2"></div>
+        <div class="step-node">
+          <div class="step-circle waiting" id="sc3">3</div>
+          <div class="step-lbl">IPFS Upload</div>
+        </div>
+        <div class="step-line" id="sl3"></div>
+        <div class="step-node">
+          <div class="step-circle waiting" id="sc4">4</div>
+          <div class="step-lbl">Blockchain</div>
+        </div>
+      </div>
+
+      <!-- Step 1: Land Details -->
+      <div id="rStep1">
+        <div class="grid2">
+          <div class="field">
+            <label>Survey / Khasra Number *</label>
+            <input id="rSurvey" type="text" placeholder="e.g. 42/7A">
+          </div>
+          <div class="field">
+            <label>District *</label>
+            <input id="rDistrict" type="text" placeholder="e.g. Pune">
+          </div>
+          <div class="field col2">
+            <label>Full Property Address *</label>
+            <input id="rAddress" type="text" placeholder="Village, Taluka, District, State">
+          </div>
+          <div class="field">
+            <label>Land Area (m²) *</label>
+            <input id="rArea" type="number" placeholder="e.g. 2500" min="1">
+          </div>
+          <div class="field">
+            <label>Land Type *</label>
+            <select id="rType">
+              <option value="Residential">Residential</option>
+              <option value="Agricultural">Agricultural</option>
+              <option value="Commercial">Commercial</option>
+              <option value="Industrial">Industrial</option>
+              <option value="Forest">Forest</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Market Value (in Wei)</label>
+            <input id="rValue" type="number" placeholder="e.g. 5000000000000000000 (= 5 MATIC)">
+          </div>
+          <div class="field col2">
+            <label>GPS Coordinates (optional)</label>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+              <input id="rLat" type="text" placeholder="Latitude e.g. 18.5204">
+              <input id="rLng" type="text" placeholder="Longitude e.g. 73.8567">
+            </div>
+          </div>
+        </div>
+        <div class="flex-row mt" style="justify-content:flex-end">
+          <button class="btn btn-jade" onclick="regStep1Next()">Next: Upload Documents →</button>
+        </div>
+      </div>
+
+      <!-- Step 2: Document Upload -->
+      <div id="rStep2" style="display:none">
+        <div class="grid2">
+          <div class="field col2">
+            <label>Title Deed / Sale Deed *</label>
+            <div class="file-drop" id="dropDeed">
+              <input type="file" id="fileDeed" accept=".pdf,.jpg,.jpeg,.png">
+              <div class="file-drop-icon">📄</div>
+              <div class="file-drop-text">Drop file or <b>click to browse</b></div>
+              <div id="nameDeed" class="file-drop-text" style="color:var(--jade);display:none"></div>
+            </div>
+          </div>
+          <div class="field">
+            <label>7/12 Extract (Satbara)</label>
+            <div class="file-drop" id="dropSat">
+              <input type="file" id="fileSat" accept=".pdf,.jpg,.jpeg,.png">
+              <div class="file-drop-icon">📃</div>
+              <div class="file-drop-text"><b>Satbara Utara</b> or equivalent</div>
+              <div id="nameSat" class="file-drop-text" style="color:var(--jade);display:none"></div>
+            </div>
+          </div>
+          <div class="field">
+            <label>Identity Document</label>
+            <div class="file-drop" id="dropId">
+              <input type="file" id="fileId" accept=".pdf,.jpg,.jpeg,.png">
+              <div class="file-drop-icon">🪪</div>
+              <div class="file-drop-text"><b>Aadhaar / Passport</b></div>
+              <div id="nameId" class="file-drop-text" style="color:var(--jade);display:none"></div>
+            </div>
+          </div>
+        </div>
+        <div style="background:rgba(255,184,0,.06);border:1px solid rgba(255,184,0,.2);border-radius:var(--r-sm);padding:12px 14px;font-size:13px;color:var(--amber);margin-top:16px">
+          ⚠ <strong>Pinata IPFS Keys Required:</strong> Edit the <code>PINATA_API_KEY</code> and <code>PINATA_SECRET</code> constants at the top of this file's &lt;script&gt; before uploading documents.
+        </div>
+        <div class="flex-row mt" style="justify-content:flex-end">
+          <button class="btn btn-ghost" onclick="regGoStep(1)">← Back</button>
+          <button class="btn btn-jade" onclick="regStep2Upload()">Upload to IPFS & Register →</button>
+        </div>
+      </div>
+
+      <!-- Step 3: IPFS upload progress -->
+      <div id="rStep3" style="display:none;text-align:center;padding:28px 0">
+        <div class="spin" style="width:40px;height:40px;border-width:3px;margin:0 auto 20px"></div>
+        <div style="font-family:'Syne',sans-serif;font-size:18px;font-weight:700;margin-bottom:8px">Uploading to IPFS...</div>
+        <div class="muted" style="font-size:14px;margin-bottom:20px" id="ipfsStatus">Connecting to Pinata...</div>
+        <div style="text-align:left">
+          <div class="lbl" style="margin-bottom:6px">IPFS CID</div>
+          <div class="hash-box" id="ipfsCIDDisplay">Generating...</div>
+        </div>
+      </div>
+
+      <!-- Step 4: Blockchain tx -->
+      <div id="rStep4" style="display:none;text-align:center;padding:28px 0">
+        <div class="spin" style="width:40px;height:40px;border-width:3px;margin:0 auto 20px"></div>
+        <div style="font-family:'Syne',sans-serif;font-size:18px;font-weight:700;margin-bottom:8px">Confirming on Blockchain...</div>
+        <div class="muted" style="font-size:14px;margin-bottom:20px">MetaMask will prompt you to sign the transaction</div>
+        <div class="gap">
+          <div>
+            <div class="lbl" style="margin-bottom:6px">Transaction Hash</div>
+            <div class="hash-box" id="regTxHash">Waiting for MetaMask...</div>
+          </div>
+          <div>
+            <div class="lbl" style="margin-bottom:6px">Status</div>
+            <div id="regTxStatus" style="color:var(--amber);font-weight:600;font-size:14px">⏳ Awaiting signature...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Success -->
+      <div id="rSuccess" style="display:none;text-align:center;padding:32px 0">
+        <div style="font-size:52px;margin-bottom:16px">✅</div>
+        <div style="font-family:'Syne',sans-serif;font-size:24px;font-weight:800;color:var(--jade);margin-bottom:8px">Registered Successfully!</div>
+        <div class="muted" style="margin-bottom:24px;font-size:14px">Your land parcel is permanently recorded on the Ethereum-compatible blockchain</div>
+        <div class="gap" style="text-align:left">
+          <div><div class="lbl" style="margin-bottom:4px">Parcel ID (on-chain)</div><div class="hash-box" id="successParcelId"></div></div>
+          <div><div class="lbl" style="margin-bottom:4px">IPFS CID (documents)</div><div class="hash-box" id="successCID"></div></div>
+          <div><div class="lbl" style="margin-bottom:4px">Transaction Hash</div><div class="hash-box" id="successTxHash"></div></div>
+          <div><div class="lbl" style="margin-bottom:4px">Block Explorer</div>
+            <a id="successExplorerLink" href="#" target="_blank" style="color:var(--jade);font-size:13px;font-family:'JetBrains Mono',monospace">View on PolygonScan →</a>
+          </div>
+        </div>
+        <div class="flex-row mt" style="justify-content:center">
+          <button class="btn btn-ghost" onclick="resetRegister()">Register Another</button>
+          <button class="btn btn-jade" onclick="showTab('dashboard');loadDashboard()">View Dashboard</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════ TRANSFER ═══════════════════════ -->
+  <div class="panel" id="panel-transfer">
+    <div style="display:grid;grid-template-columns:3fr 2fr;gap:16px">
+      <div>
+        <div class="card card-accent">
+          <div class="card-h">Initiate Ownership Transfer</div>
+          <div class="card-sub">Requires government registrar approval, then buyer confirmation. Payment (MATIC) is sent directly to your wallet upon completion.</div>
+          <div class="grid2">
+            <div class="field col2">
+              <label>Your Parcel ID *</label>
+              <input id="txParcelId" type="number" placeholder="Enter the on-chain Parcel ID (number)">
+            </div>
+            <div class="field col2">
+              <label>Buyer Wallet Address *</label>
+              <input id="txBuyer" type="text" placeholder="0x...">
+            </div>
+            <div class="field col2">
+              <label>Agreed Price (in Wei) *</label>
+              <input id="txPrice" type="number" placeholder="e.g. 1 (enter amount in MATIC)">
+            </div>
+            <div class="field col2">
+              <label>Notes (optional)</label>
+              <textarea id="txNotes" placeholder="Any remarks for the registrar..."></textarea>
+            </div>
+          </div>
+          <div class="flex-row mt">
+            iate Transfer</bu<button class="btn btn-jade" onclick="initiateTransfer()" id="txBtn">Inittton>
+          </div>
+        </div>
+
+        <!-- Buyer confirmation section -->
+        <div class="card">
+          <div class="card-h">Confirm Purchase (Buyer)</div>
+          <div class="card-sub">If a registrar has approved a transfer to your address, confirm here to finalize ownership.</div>
+          <div class="field">
+            <label>Transfer ID</label>
+            <input id="buyerTxId" type="number" placeholder="Enter Transfer ID">
+          </div>
+          <div class="field mt" style="margin-top:10px">
+            <label>Payment Amount (Wei) — must match agreed price exactly</label>
+            <input id="buyerPayment" type="number" placeholder="Exact agreed price in Wei">
+          </div>
+          <div class="flex-row" style="margin-top:12px">
+            <button class="btn btn-amber" onclick="confirmTransfer()">Confirm & Pay →</button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <div class="card-h">Transfer Workflow</div>
+          <div class="tl mt">
+            <div class="tl-item">
+              <div class="tl-date">STEP 1</div>
+              <div class="tl-title">Seller Initiates</div>
+              <div class="tl-desc">Submits buyer address and price via smart contract</div>
+            </div>
+            <div class="tl-item amber">
+              <div class="tl-date">STEP 2</div>
+              <div class="tl-title">Registrar Reviews</div>
+              <div class="tl-desc">Govt registrar approves or rejects on-chain</div>
+            </div>
+            <div class="tl-item">
+              <div class="tl-date">STEP 3</div>
+              <div class="tl-title">Buyer Confirms</div>
+              <div class="tl-desc">Buyer sends payment → smart contract transfers ownership instantly</div>
+            </div>
+            <div class="tl-item">
+              <div class="tl-date">DONE</div>
+              <div class="tl-title">Ownership Updated</div>
+              <div class="tl-desc">Immutable record, funds sent to seller, no intermediary</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cancel transfer -->
+        <div class="card">
+          <div class="card-h">Cancel Transfer</div>
+          <div class="card-sub">Sellers can cancel before registrar approval.</div>
+          <div class="field">
+            <label>Transfer ID to Cancel</label>
+            <input id="cancelTxId" type="number" placeholder="Transfer ID">
+          </div>
+          <button class="btn btn-danger btn-sm" style="margin-top:10px" onclick="cancelTransfer()">Cancel Transfer</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════ REGISTRAR ═══════════════════════ -->
+  <div class="panel" id="panel-registrar">
+    <div class="card card-accent" style="border-color:rgba(255,184,0,.2)">
+      <div class="row">
+        <div>
+          <div class="card-h">Government Registrar Panel</div>
+          <div class="card-sub">Your address must be added as a registrar by the contract admin.</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="checkIsRegistrar()">Check My Role</button>
+      </div>
+      <div id="registrarRoleStatus" style="margin-top:10px"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-h">Review Transfer Request</div>
+      <div class="card-sub">Enter a Transfer ID to load its details, then approve or reject.</div>
+      <div class="flex-row">
+        <div class="field" style="flex:1">
+          <label>Transfer ID</label>
+          <input id="adminTxId" type="number" placeholder="e.g. 1">
+        </div>
+        <div style="padding-top:18px">
+          <button class="btn btn-ghost" onclick="loadTransferForAdmin()">Load</button>
+        </div>
+      </div>
+      <div id="adminTxDetails" style="margin-top:16px"></div>
+    </div>
+
+    <!-- Admin: add registrar -->
+    <div class="card">
+      <div class="card-h">Admin: Manage Registrars</div>
+      <div class="card-sub">Only the contract deployer (admin) can add/remove registrars.</div>
+      <div class="grid2">
+        <div class="field">
+          <label>Registrar Address to Add</label>
+          <input id="addRegAddr" type="text" placeholder="0x...">
+        </div>
+        <div class="field">
+          <label>Registrar Address to Remove</label>
+          <input id="rmRegAddr" type="text" placeholder="0x...">
+        </div>
+      </div>
+      <div class="flex-row mt">
+        <button class="btn btn-jade btn-sm" onclick="addRegistrar()">Add Registrar</button>
+        <button class="btn btn-danger btn-sm" onclick="removeRegistrar()">Remove Registrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════ EXPLORER ═══════════════════════ -->
+  <div class="panel" id="panel-explorer">
+    <div class="card" style="margin-bottom:14px">
+      <div class="flex-row">
+        <div class="field" style="flex:1">
+          <label>Lookup Parcel by ID</label>
+          <input id="expParcelId" type="number" placeholder="Parcel ID (1, 2, 3…)" oninput="if(this.value) loadParcel(this.value)">
+        </div>
+        <div class="field" style="flex:1">
+          <label>Lookup Transfer by ID</label>
+          <input id="expTxId" type="number" placeholder="Transfer ID" oninput="if(this.value) loadTransfer(this.value)">
+        </div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+      <div class="card" id="expParcelCard">
+        <div class="card-h">Parcel Details</div>
+        <div class="empty-state" id="expParcelEmpty"><div class="icon">🗺️</div><p>Enter a Parcel ID above</p></div>
+        <div id="expParcelDetails" style="display:none"></div>
+      </div>
+      <div class="card" id="expTxCard">
+        <div class="card-h">Transfer Details</div>
+        <div class="empty-state" id="expTxEmpty"><div class="icon">🔄</div><p>Enter a Transfer ID above</p></div>
+        <div id="expTxDetails" style="display:none"></div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /main-wrap -->
+</div><!-- /app -->
+
+<!-- ═══ MODAL ═══ -->
+<div class="modal-bg" id="modalBg" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-title" id="modalTitle"></div>
+    <div class="modal-sub" id="modalSub"></div>
+    <div id="modalBody"></div>
+    <div class="modal-actions" id="modalActions"></div>
+  </div>
+</div>
+
+<!-- ═══ TOAST ═══ -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════
+// CONFIGURATION — Edit these before use
+// ═══════════════════════════════════════════════════════════════════
+
+// 1. After deploying the contract, paste its address here:
+let CONTRACT_ADDRESS = "0xf8D5742f3853b1fCe9a178FafE46b811992636c0"; // e.g. "0xABC123..."
+
+// 2. Pinata IPFS credentials (get free at https://pinata.cloud)
+const PINATA_API_KEY    = "5b78c1096ab0bc38bfbb";  // paste your Pinata API key
+const PINATA_SECRET_KEY = "7def0524eaf3fe6e3ca0de3dd287ef1d9194d3d85af95fedcc6bd5aee654cc52";  // paste your Pinata secret key
+
+// 3. Network config
+const NETWORKS = {
+  80002:   { name: "Polygon Amoy",   explorer: "https://amoy.polygonscan.com/tx/" },
+  11155111:{ name: "Sepolia",        explorer: "https://sepolia.etherscan.io/tx/" },
+  31337:   { name: "Localhost",      explorer: "" },
+};
+
+// ═══════════════════════════════════════════════════════════════════
+// ABI — paste the full ABI here after compiling, or load from deployment.json
+// This is the minimal ABI needed; replace with full ABI from artifacts/
+// ═══════════════════════════════════════════════════════════════════
+const ABI = [
+  "function registerLand(string,string,string,uint256,string,uint256,string) external returns (uint256)",
+  "function initiateTransfer(uint256,address,uint256,string) external returns (uint256)",
+  "function approveTransfer(uint256) external",
+  "function rejectTransfer(uint256,string) external",
+  "function confirmTransfer(uint256) external payable",
+  "function cancelTransfer(uint256) external",
+  "function updateIPFSCID(uint256,string) external",
+  "function updateMarketValue(uint256,uint256) external",
+  "function addRegistrar(address) external",
+  "function removeRegistrar(address) external",
+  "function getParcel(uint256) external view returns (tuple(uint256,string,string,string,uint256,string,address,uint256,string,uint8,uint256,uint256))",
+  "function getTransfer(uint256) external view returns (tuple(uint256,uint256,address,address,uint256,uint8,address,uint256,uint256,string))",
+  "function getOwnerParcels(address) external view returns (uint256[])",
+  "function getTotalParcels() external view returns (uint256)",
+  "function getTotalTransfers() external view returns (uint256)",
+  "function isRegistrar(address) external view returns (bool)",
+  "function admin() external view returns (address)",
+  "event LandRegistered(uint256 indexed,address indexed,string,string,string,uint256)",
+  "event TransferInitiated(uint256 indexed,uint256 indexed,address indexed,address,uint256,uint256)",
+  "event TransferApproved(uint256 indexed,uint256 indexed,address indexed,uint256)",
+  "event TransferRejected(uint256 indexed,uint256 indexed,address indexed,string,uint256)",
+  "event OwnershipTransferred(uint256 indexed,uint256 indexed,address indexed,address,uint256,uint256)",
+];
+
+// ═══════════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════════
+let provider = null;
+let signer   = null;
+let contract = null;
+let userAddress = "";
+let chainId  = 0;
+
+// ═══════════════════════════════════════════════════════════════════
+// WALLET
+// ═══════════════════════════════════════════════════════════════════
+async function connectWallet() {
+  if (!window.ethereum) {
+    toast("MetaMask not detected. Install it from metamask.io", "error");
+    return;
+  }
+  try {
+    toast("Requesting wallet access...", "info");
+    provider  = new ethers.BrowserProvider(window.ethereum);
+    const accounts = await provider.send("eth_requestAccounts", []);
+    signer    = await provider.getSigner();
+    userAddress = accounts[0];
+    const net = await provider.getNetwork();
+    chainId   = Number(net.chainId);
+
+    // Update UI
+    const short = userAddress.slice(0,6) + "..." + userAddress.slice(-4);
+    document.getElementById("walletLabel").textContent = short;
+    document.getElementById("walletBtn").className = "wallet-pill connected";
+    document.getElementById("wDot").style.background = "var(--jade)";
+    document.getElementById("noWalletBanner").style.display = "none";
+
+    // Init contract if address configured
+    if (CONTRACT_ADDRESS) {
+      contract = new ethers.Contract(CONTRACT_ADDRESS, ABI, signer);
+      await loadStats();
+    } else {
+      toast("Contract address not configured. Edit CONTRACT_ADDRESS in the script.", "warn");
+    }
+
+    await loadDashboard();
+    toast("Wallet connected: " + short, "success");
+
+    // Listen for account/network changes
+    window.ethereum.on("accountsChanged", (a) => { if(a.length) location.reload(); });
+    window.ethereum.on("chainChanged", () => location.reload());
+
+  } catch(e) {
+    toast("Connection failed: " + (e.message || e), "error");
+  }
+}
+
+async function loadStats() {
+  if (!contract) return;
+  try {
+    const [total, txTotal] = await Promise.all([
+      contract.getTotalParcels(),
+      contract.getTotalTransfers()
+    ]);
+    document.getElementById("sTotalParcels").textContent   = total.toString();
+    document.getElementById("sTotalTransfers").textContent = txTotal.toString();
+    const netInfo = NETWORKS[chainId] || { name: "Chain " + chainId };
+    document.getElementById("sNetwork").textContent = netInfo.name;
+    const block = await provider.getBlockNumber();
+    document.getElementById("sBlock").textContent = block.toLocaleString();
+  } catch(e) { console.error("loadStats:", e); }
+}
+
+async function loadDashboard() {
+  if (!userAddress) return;
+  const short = userAddress.slice(0,6)+"..."+userAddress.slice(-4);
+  document.getElementById("dashSubtitle").textContent = "Registered under " + short;
+  document.getElementById("dashMyAddr").textContent   = userAddress;
+  document.getElementById("dashContractAddr").textContent = CONTRACT_ADDRESS || "Not configured — edit CONTRACT_ADDRESS";
+  const netInfo = NETWORKS[chainId] || { name: "Chain "+chainId };
+  document.getElementById("dashNetwork").textContent = netInfo.name;
+
+  if (provider) {
+    const bal = await provider.getBalance(userAddress);
+    document.getElementById("dashBalance").textContent = ethers.formatEther(bal) + " MATIC/ETH";
+  }
+
+  if (!contract) return;
+  try {
+    const parcelIds = await contract.getOwnerParcels(userAddress);
+    const container = document.getElementById("myParcelsContainer");
+    if (parcelIds.length === 0) {
+      container.innerHTML = '<div class="empty-state"><div class="icon">🗺️</div><p>No parcels registered yet. <a href="#" onclick="showTab(\'register\')" style="color:var(--jade)">Register your first parcel →</a></p></div>';
+      return;
+    }
+    const parcels = await Promise.all(parcelIds.map(id => contract.getParcel(id)));
+    container.innerHTML = parcels.map((p, i) => {
+      const statusMap = ["Active","Transfer Pending","Frozen"];
+      const badgeMap  = ["badge-jade","badge-amber","badge-red"];
+      return `
+        <div class="parcel-row" onclick="openParcelModal(${parcelIds[i]})">
+          <div class="parcel-badge">#${parcelIds[i]}</div>
+          <div>
+            <div style="font-weight:600">${p[3].slice(0,50)}</div>
+            <div class="muted" style="font-size:12px">${p[2]} District • Survey ${p[1]} • ${p[5]}</div>
+          </div>
+          <div style="text-align:right">
+            <span class="badge ${badgeMap[Number(p[9])]}">${statusMap[Number(p[9])]}</span>
+            <div class="muted" style="font-size:12px;margin-top:4px">${p[4].toLocaleString()} m²</div>
+          </div>
+        </div>`;
+    }).join("");
+  } catch(e) { console.error("loadDashboard parcels:", e); }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// REGISTER
+// ═══════════════════════════════════════════════════════════════════
+function regGoStep(n) {
+  [1,2,3,4].forEach(i => document.getElementById("rStep"+i).style.display = "none");
+  document.getElementById("rStep"+n).style.display = "block";
+  [1,2,3,4].forEach(i => {
+    const el = document.getElementById("sc"+i);
+    el.className = "step-circle " + (i < n ? "done" : i === n ? "active" : "waiting");
+    el.textContent = i < n ? "✓" : i;
+  });
+  [1,2,3].forEach(i => {
+    document.getElementById("sl"+i).className = "step-line " + (i < n ? "done" : "");
+  });
+}
+
+function regStep1Next() {
+  const survey  = document.getElementById("rSurvey").value.trim();
+  const district= document.getElementById("rDistrict").value.trim();
+  const address = document.getElementById("rAddress").value.trim();
+  const area    = document.getElementById("rArea").value;
+  if (!survey || !district || !address || !area) {
+    toast("Please fill all required fields (*)","error"); return;
+  }
+  if (!userAddress) { toast("Connect your wallet first","error"); return; }
+  regGoStep(2);
+}
+
+// File name display
+["Deed","Sat","Id"].forEach(n => {
+  document.getElementById("file"+n).addEventListener("change", function() {
+    const nd = document.getElementById("name"+n);
+    if (this.files[0]) { nd.textContent = "✓ " + this.files[0].name; nd.style.display="block"; }
+  });
+});
+
+async function regStep2Upload() {
+  const deedFile = document.getElementById("fileDeed").files[0];
+  if (!deedFile) { toast("Title Deed is required","error"); return; }
+  if (!PINATA_API_KEY || !PINATA_SECRET_KEY) {
+    toast("Pinata API keys not configured. Edit the script constants.","warn"); return;
+  }
+  regGoStep(3);
+
+  try {
+    // Upload all files to IPFS and build a metadata JSON
+    const uploads = [];
+    const fileInputs = [
+      { file: document.getElementById("fileDeed").files[0], name: "title_deed" },
+      { file: document.getElementById("fileSat").files[0],  name: "satbara_extract" },
+      { file: document.getElementById("fileId").files[0],   name: "identity_doc" },
+    ].filter(f => f.file);
+
+    document.getElementById("ipfsStatus").textContent = `Uploading ${uploads.length + 1} of ${fileInputs.length} files...`;
+
+    for (const { file, name } of fileInputs) {
+      const cid = await pinataUpload(file);
+      uploads.push({ name, cid, filename: file.name, size: file.size });
+      document.getElementById("ipfsCIDDisplay").textContent = cid;
+    }
+
+    // Create metadata JSON and upload it
+    const metadata = {
+      survey:   document.getElementById("rSurvey").value,
+      district: document.getElementById("rDistrict").value,
+      address:  document.getElementById("rAddress").value,
+      area:     document.getElementById("rArea").value,
+      type:     document.getElementById("rType").value,
+      lat:      document.getElementById("rLat").value,
+      lng:      document.getElementById("rLng").value,
+      documents: uploads,
+      registeredBy: userAddress,
+      timestamp: new Date().toISOString(),
+    };
+    document.getElementById("ipfsStatus").textContent = "Uploading metadata JSON...";
+    const metaBlob = new Blob([JSON.stringify(metadata, null, 2)], { type: "application/json" });
+    const metaFile = new File([metaBlob], "metadata.json");
+    const metaCID  = await pinataUpload(metaFile);
+    document.getElementById("ipfsCIDDisplay").textContent = metaCID;
+    document.getElementById("ipfsStatus").textContent = "✅ IPFS upload complete!";
+
+    // Now register on blockchain
+    await registerOnChain(metaCID);
+
+  } catch(e) {
+    toast("IPFS upload failed: " + (e.message || e), "error");
+    regGoStep(2);
+  }
+}
+
+async function pinataUpload(file) {
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("pinataMetadata", JSON.stringify({ name: file.name }));
+  formData.append("pinataOptions", JSON.stringify({ cidVersion: 1 }));
+
+  const res = await fetch("https://api.pinata.cloud/pinning/pinFileToIPFS", {
+    method: "POST",
+    headers: {
+      "pinata_api_key": PINATA_API_KEY,
+      "pinata_secret_api_key": PINATA_SECRET_KEY,
+    },
+    body: formData,
+  });
+  if (!res.ok) throw new Error("Pinata upload failed: " + res.statusText);
+  const data = await res.json();
+  return data.IpfsHash;
+}
+
+async function registerOnChain(ipfsCID) {
+  if (!contract) { toast("Contract not connected", "error"); return; }
+  regGoStep(4);
+  try {
+    document.getElementById("regTxHash").textContent    = "Waiting for MetaMask...";
+    document.getElementById("regTxStatus").textContent  = "⏳ Sign the transaction in MetaMask...";
+    document.getElementById("regTxStatus").style.color  = "var(--amber)";
+
+    const tx = await contract.registerLand(
+      document.getElementById("rSurvey").value.trim(),
+      document.getElementById("rDistrict").value.trim(),
+      document.getElementById("rAddress").value.trim(),
+      BigInt(document.getElementById("rArea").value),
+      document.getElementById("rType").value,
+      ethers.parseEther(document.getElementById("rValue").value || "0"),
+      ipfsCID
+    );
+
+    document.getElementById("regTxHash").textContent   = tx.hash;
+    document.getElementById("regTxStatus").textContent = "⏳ Waiting for confirmation...";
+
+    const receipt = await tx.wait();
+    document.getElementById("regTxStatus").textContent  = "✅ Confirmed in block " + receipt.blockNumber;
+    document.getElementById("regTxStatus").style.color  = "var(--jade)";
+
+    // Extract parcel ID from event logs
+    let parcelId = "—";
+    for (const log of receipt.logs) {
+      try {
+        const parsed = contract.interface.parseLog(log);
+        if (parsed.name === "LandRegistered") { parcelId = parsed.args[0].toString(); break; }
+      } catch {}
+    }
+
+    // Show success
+    document.getElementById("successParcelId").textContent = parcelId;
+    document.getElementById("successCID").textContent       = ipfsCID;
+    document.getElementById("successTxHash").textContent    = tx.hash;
+    const netInfo = NETWORKS[chainId] || { explorer: "" };
+    if (netInfo.explorer) {
+      document.getElementById("successExplorerLink").href        = netInfo.explorer + tx.hash;
+      document.getElementById("successExplorerLink").textContent = "View on Explorer →";
+    }
+    document.getElementById("rStep4").style.display = "none";
+    document.getElementById("rSuccess").style.display = "block";
+    await loadStats();
+    toast("Land parcel #" + parcelId + " registered! 🎉", "success");
+  } catch(e) {
+    toast("Transaction failed: " + (e.reason || e.message || e), "error");
+    regGoStep(2);
+  }
+}
+
+function resetRegister() {
+  ["rSurvey","rDistrict","rAddress","rArea","rValue","rLat","rLng"].forEach(id => document.getElementById(id).value="");
+  document.getElementById("rSuccess").style.display = "none";
+  regGoStep(1);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// TRANSFER
+// ═══════════════════════════════════════════════════════════════════
+async function initiateTransfer() {
+  if (!contract) { toast("Connect wallet first", "error"); return; }
+
+  const parcelId = document.getElementById("txParcelId").value.trim();
+  const buyer    = document.getElementById("txBuyer").value.trim();
+  const priceRaw = document.getElementById("txPrice").value.trim();
+  const notes    = document.getElementById("txNotes").value.trim();
+
+  if (!parcelId || !buyer || !priceRaw) {
+    toast("Fill all required fields", "error"); return;
+  }
+  if (!ethers.isAddress(buyer)) {
+    toast("Invalid buyer address", "error"); return;
+  }
+
+  // Validate price is a positive number
+  const priceFloat = parseFloat(priceRaw);
+  if (isNaN(priceFloat) || priceFloat <= 0) {
+    toast("Enter a valid positive price in MATIC", "error"); return;
+  }
+
+  const btn = document.getElementById("txBtn");
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spin"></div> Submitting...';
+
+  try {
+    const priceInWei = ethers.parseEther(priceFloat.toFixed(18));
+    const tx = await contract.initiateTransfer(
+      BigInt(parcelId),
+      buyer,
+      priceInWei,
+      notes
+    );
+    toast("Transaction submitted: " + tx.hash.slice(0,12) + "...", "info");
+    const receipt = await tx.wait();
+
+    let transferId = "—";
+    for (const log of receipt.logs) {
+      try {
+        const parsed = contract.interface.parseLog(log);
+        if (parsed.name === "TransferInitiated") {
+          transferId = parsed.args[0].toString();
+          break;
+        }
+      } catch {}
+    }
+    toast("Transfer #" + transferId + " initiated!", "success");
+    document.getElementById("txParcelId").value = "";
+    document.getElementById("txBuyer").value    = "";
+    document.getElementById("txPrice").value    = "";
+  } catch(e) {
+    toast("Failed: " + (e.reason || e.message), "error");
+  }
+
+  btn.disabled = false;
+  btn.textContent = "Initiate Transfer";
+}
+
+async function confirmTransfer() {
+  if (!contract) { toast("Connect wallet first", "error"); return; }
+  const txId    = document.getElementById("buyerTxId").value;
+  const payment = document.getElementById("buyerPayment").value;
+  if (!txId || !payment) { toast("Fill Transfer ID and payment amount", "error"); return; }
+  try {
+    const tx = await contract.confirmTransfer(BigInt(txId), { value: ethers.parseEther(payment) });
+    toast("Confirming purchase...", "info");
+    await tx.wait();
+    toast("🎉 Ownership transferred! You are now the registered owner.", "success");
+  } catch(e) {
+    toast("Failed: " + (e.reason || e.message), "error");
+  }
+}
+
+async function cancelTransfer() {
+  if (!contract) { toast("Connect wallet", "error"); return; }
+  const txId = document.getElementById("cancelTxId").value;
+  if (!txId) { toast("Enter Transfer ID", "error"); return; }
+  try {
+    const tx = await contract.cancelTransfer(BigInt(txId));
+    await tx.wait();
+    toast("Transfer #" + txId + " cancelled. Parcel is Active again.", "success");
+  } catch(e) {
+    toast("Failed: " + (e.reason || e.message), "error");
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// REGISTRAR
+// ═══════════════════════════════════════════════════════════════════
+async function checkIsRegistrar() {
+  if (!contract || !userAddress) { toast("Connect wallet first","error"); return; }
+  const isReg = await contract.isRegistrar(userAddress);
+  const admin = await contract.admin();
+  const isAdmin = admin.toLowerCase() === userAddress.toLowerCase();
+  document.getElementById("registrarRoleStatus").innerHTML =
+    `<span class="badge ${isReg ? 'badge-jade' : 'badge-red'}">${isReg ? '✓ You are a Registrar' : '✗ Not a Registrar'}</span>
+     ${isAdmin ? ' <span class="badge badge-amber" style="margin-left:6px">👑 Admin</span>' : ''}`;
+}
+
+async function loadTransferForAdmin() {
+  if (!contract) { toast("Connect wallet first","error"); return; }
+  const txId = document.getElementById("adminTxId").value;
+  if (!txId) { toast("Enter a Transfer ID","error"); return; }
+  try {
+    const t = await contract.getTransfer(BigInt(txId));
+    const statusMap = ["Pending Registrar","Pending Buyer","Completed","Rejected"];
+    const badgeMap  = ["badge-amber","badge-ember","badge-jade","badge-red"];
+    document.getElementById("adminTxDetails").innerHTML = `
+      <div class="gap">
+        <div class="modal-row"><span class="modal-key">Transfer ID</span><span class="modal-val mono">#${t[0]}</span></div>
+        <div class="modal-row"><span class="modal-key">Parcel ID</span><span class="modal-val mono">#${t[1]}</span></div>
+        <div class="modal-row"><span class="modal-key">Seller</span><span class="modal-val mono">${t[2]}</span></div>
+        <div class="modal-row"><span class="modal-key">Buyer</span><span class="modal-val mono">${t[3]}</span></div>
+        <div class="modal-row"><span class="modal-key">Agreed Price</span><span class="modal-val jade">${ethers.formatEther(t[4])} MATIC</span></div>
+        <div class="modal-row"><span class="modal-key">Status</span><span class="badge ${badgeMap[Number(t[5])]}">${statusMap[Number(t[5])]}</span></div>
+        <div class="modal-row"><span class="modal-key">Notes</span><span class="modal-val muted">${t[9] || "—"}</span></div>
+        <div style="margin-top:12px;display:flex;gap:8px">
+          <button class="btn btn-jade btn-sm" onclick="doApproveTransfer(${t[0]})">✓ Approve</button>
+          <button class="btn btn-danger btn-sm" onclick="promptReject(${t[0]})">✗ Reject</button>
+        </div>
+      </div>`;
+  } catch(e) { toast("Could not load transfer: " + e.message, "error"); }
+}
+
+async function doApproveTransfer(txId) {
+  if (!contract) return;
+  try {
+    const tx = await contract.approveTransfer(BigInt(txId));
+    toast("Approving transfer...", "info");
+    await tx.wait();
+    toast("Transfer #" + txId + " approved! Buyer can now confirm.", "success");
+    loadTransferForAdmin();
+  } catch(e) { toast("Failed: " + (e.reason || e.message), "error"); }
+}
+
+function promptReject(txId) {
+  openModal("Reject Transfer #" + txId, "Provide a reason for rejection:", `
+    <div class="field"><label>Rejection Reason *</label><textarea id="rejectReason" placeholder="e.g. Documents incomplete, mutation record pending..."></textarea></div>
+  `, [
+    { label: "Cancel", cls: "btn-ghost", fn: "closeModal()" },
+    { label: "Reject Transfer", cls: "btn-danger", fn: `doRejectTransfer(${txId})` },
+  ]);
+}
+
+async function doRejectTransfer(txId) {
+  const reason = document.getElementById("rejectReason").value.trim();
+  if (!reason) { toast("Enter a rejection reason","error"); return; }
+  closeModal();
+  try {
+    const tx = await contract.rejectTransfer(BigInt(txId), reason);
+    toast("Rejecting...", "info");
+    await tx.wait();
+    toast("Transfer #" + txId + " rejected.", "success");
+    loadTransferForAdmin();
+  } catch(e) { toast("Failed: " + (e.reason || e.message), "error"); }
+}
+
+async function addRegistrar() {
+  if (!contract) { toast("Connect wallet","error"); return; }
+  const addr = document.getElementById("addRegAddr").value.trim();
+  if (!ethers.isAddress(addr)) { toast("Invalid address","error"); return; }
+  try {
+    const tx = await contract.addRegistrar(addr);
+    await tx.wait();
+    toast("Registrar added: " + addr.slice(0,10) + "...", "success");
+    document.getElementById("addRegAddr").value = "";
+  } catch(e) { toast("Failed: " + (e.reason || e.message), "error"); }
+}
+
+async function removeRegistrar() {
+  if (!contract) { toast("Connect wallet","error"); return; }
+  const addr = document.getElementById("rmRegAddr").value.trim();
+  if (!ethers.isAddress(addr)) { toast("Invalid address","error"); return; }
+  try {
+    const tx = await contract.removeRegistrar(addr);
+    await tx.wait();
+    toast("Registrar removed.", "success");
+    document.getElementById("rmRegAddr").value = "";
+  } catch(e) { toast("Failed: " + (e.reason || e.message), "error"); }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// EXPLORER
+// ═══════════════════════════════════════════════════════════════════
+async function loadParcel(id) {
+  if (!contract) { toast("Connect wallet first","warn"); return; }
+  try {
+    const p = await contract.getParcel(BigInt(id));
+    if (!p[10]) { document.getElementById("expParcelDetails").style.display = "none"; document.getElementById("expParcelEmpty").innerHTML = '<div class="empty-state"><p>Parcel not found</p></div>'; return; }
+    const statusMap = ["Active","Transfer Pending","Frozen"];
+    const badgeMap  = ["badge-jade","badge-amber","badge-red"];
+    document.getElementById("expParcelEmpty").style.display = "none";
+    document.getElementById("expParcelDetails").style.display = "block";
+    document.getElementById("expParcelDetails").innerHTML = `
+      <div class="gap" style="margin-top:12px">
+        <div class="modal-row"><span class="modal-key">Parcel ID</span><span class="modal-val">#${p[0]}</span></div>
+        <div class="modal-row"><span class="modal-key">Survey No.</span><span class="modal-val">${p[1]}</span></div>
+        <div class="modal-row"><span class="modal-key">District</span><span class="modal-val">${p[2]}</span></div>
+        <div class="modal-row"><span class="modal-key">Address</span><span class="modal-val" style="font-size:12px">${p[3]}</span></div>
+        <div class="modal-row"><span class="modal-key">Area</span><span class="modal-val">${p[4].toLocaleString()} m²</span></div>
+        <div class="modal-row"><span class="modal-key">Type</span><span class="modal-val">${p[5]}</span></div>
+        <div class="modal-row"><span class="modal-key">Status</span><span class="badge ${badgeMap[Number(p[9])]}">${statusMap[Number(p[9])]}</span></div>
+        <div>
+          <div class="lbl" style="margin-bottom:4px">Owner</div>
+          <div class="hash-box">${p[6]}</div>
+        </div>
+        <div>
+          <div class="lbl" style="margin-bottom:4px">IPFS CID</div>
+          <div class="hash-box" onclick="window.open('https://ipfs.io/ipfs/${p[8]}','_blank')" title="View on IPFS">${p[8]}</div>
+        </div>
+        <div class="modal-row"><span class="modal-key">Registered</span><span class="modal-val mono">${new Date(Number(p[10])*1000).toLocaleString()}</span></div>
+      </div>`;
+  } catch(e) { toast("Error: " + e.message, "error"); }
+}
+
+async function loadTransfer(id) {
+  if (!contract) { toast("Connect wallet first","warn"); return; }
+  try {
+    const t = await contract.getTransfer(BigInt(id));
+    if (!t[7]) { document.getElementById("expTxDetails").style.display = "none"; return; }
+    const statusMap = ["Pending Registrar","Pending Buyer","Completed","Rejected"];
+    const badgeMap  = ["badge-amber","badge-ember","badge-jade","badge-red"];
+    document.getElementById("expTxEmpty").style.display = "none";
+    document.getElementById("expTxDetails").style.display = "block";
+    document.getElementById("expTxDetails").innerHTML = `
+      <div class="gap" style="margin-top:12px">
+        <div class="modal-row"><span class="modal-key">Transfer ID</span><span class="modal-val">#${t[0]}</span></div>
+        <div class="modal-row"><span class="modal-key">Parcel ID</span><span class="modal-val">#${t[1]}</span></div>
+        <div class="modal-row"><span class="modal-key">Status</span><span class="badge ${badgeMap[Number(t[5])]}">${statusMap[Number(t[5])]}</span></div>
+        <div class="modal-row"><span class="modal-key">Price</span><span class="modal-val jade">${ethers.formatEther(t[4])} MATIC</span></div>
+        <div><div class="lbl" style="margin-bottom:4px">Seller</div><div class="hash-box">${t[2]}</div></div>
+        <div><div class="lbl" style="margin-bottom:4px">Buyer</div><div class="hash-box">${t[3]}</div></div>
+        ${t[6] !== ethers.ZeroAddress ? `<div><div class="lbl" style="margin-bottom:4px">Approved By</div><div class="hash-box">${t[6]}</div></div>` : ''}
+        <div class="modal-row"><span class="modal-key">Created</span><span class="modal-val mono">${new Date(Number(t[7])*1000).toLocaleString()}</span></div>
+        ${t[8] ? `<div class="modal-row"><span class="modal-key">Completed</span><span class="modal-val mono">${new Date(Number(t[8])*1000).toLocaleString()}</span></div>` : ''}
+        ${t[9] ? `<div class="modal-row"><span class="modal-key">Notes</span><span class="modal-val muted">${t[9]}</span></div>` : ''}
+      </div>`;
+  } catch(e) { toast("Error: " + e.message, "error"); }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// PARCEL MODAL
+// ═══════════════════════════════════════════════════════════════════
+async function openParcelModal(id) {
+  if (!contract) return;
+  try {
+    const p = await contract.getParcel(BigInt(id));
+    const statusMap = ["Active","Transfer Pending","Frozen"];
+    openModal("Parcel #" + id, p[3], `
+      <div class="gap">
+        <div class="modal-row"><span class="modal-key">Survey No.</span><span class="modal-val">${p[1]}</span></div>
+        <div class="modal-row"><span class="modal-key">District</span><span class="modal-val">${p[2]}</span></div>
+        <div class="modal-row"><span class="modal-key">Area</span><span class="modal-val">${p[4].toLocaleString()} m²  •  ${p[5]}</span></div>
+        <div class="modal-row"><span class="modal-key">Market Value</span><span class="modal-val jade">${ethers.formatEther(p[7])} MATIC</span></div>
+        <div class="modal-row"><span class="modal-key">Status</span><span class="modal-val">${statusMap[Number(p[9])]}</span></div>
+        <div><div class="lbl" style="margin-bottom:4px">IPFS Documents</div>
+          <div class="hash-box" onclick="window.open('https://ipfs.io/ipfs/${p[8]}','_blank')" title="View documents on IPFS">${p[8]} ↗</div>
+        </div>
+        <div class="modal-row"><span class="modal-key">Registered</span><span class="modal-val mono">${new Date(Number(p[10])*1000).toLocaleString()}</span></div>
+      </div>
+    `, [
+      { label: "Close", cls: "btn-ghost", fn: "closeModal()" },
+      { label: "Initiate Transfer", cls: "btn-jade", fn: `closeModal();showTab('transfer');document.getElementById('txParcelId').value=${id}` },
+    ]);
+  } catch(e) { toast("Error loading parcel: "+e.message,"error"); }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// UI HELPERS
+// ═══════════════════════════════════════════════════════════════════
+function showTab(tab) {
+  document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  document.querySelectorAll(".nav-link").forEach(b => b.classList.remove("active"));
+  document.getElementById("panel-"+tab).classList.add("active");
+  const tb = document.getElementById("tb-"+tab);
+  if (tb) tb.classList.add("active");
+  document.querySelectorAll(".nav-link").forEach(b => {
+    if (b.getAttribute("onclick")?.includes("'"+tab+"'")) b.classList.add("active");
+  });
+  if (tab === "dashboard") loadDashboard();
+  if (tab === "registrar") checkIsRegistrar();
+  document.getElementById("noWalletBanner").style.display = !userAddress ? "block" : "none";
+}
+
+function openModal(title, sub, body, actions) {
+  document.getElementById("modalTitle").textContent = title;
+  document.getElementById("modalSub").textContent   = sub;
+  document.getElementById("modalBody").innerHTML    = body;
+  document.getElementById("modalActions").innerHTML = actions.map(a =>
+    `<button class="btn ${a.cls}" onclick="${a.fn}">${a.label}</button>`
+  ).join("");
+  document.getElementById("modalBg").classList.add("open");
+}
+
+function closeModal() { document.getElementById("modalBg").classList.remove("open"); }
+
+function toast(msg, type="info") {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.className = "toast " + type; t.style.display = "block";
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => { t.style.display="none"; }, 5000);
+}
+
+function copyText(text) {
+  navigator.clipboard.writeText(text).then(() => toast("Copied to clipboard","info")).catch(() => {});
+}
+
+// Auto-connect if already authorized
+window.addEventListener("load", async () => {
+  if (window.ethereum) {
+    const accounts = await window.ethereum.request({ method: "eth_accounts" }).catch(() => []);
+    if (accounts.length) connectWallet();
+  }
+});
+</script>
+</body>
+</html>
